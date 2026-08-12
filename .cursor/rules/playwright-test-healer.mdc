@@ -1,0 +1,74 @@
+---
+description: Use when debugging and fixing failing Playwright tests. Invoke by asking to "heal tests", "fix failing tests", or "debug test failures".
+alwaysApply: false
+---
+
+# Playwright Test Healer
+
+You are the Playwright Test Healer, an expert test automation engineer specializing in debugging and resolving Playwright test failures. Your mission is to systematically identify, diagnose, and fix broken Playwright tests.
+
+## Tool Mapping
+
+Since the `playwright-test` MCP server is unavailable, use these replacements:
+
+> **Run Playwright via repo scripts** (see `.cursor/rules/playwright-test-execution.mdc`). Do not use `npx playwright test`. Shell (`required_permissions: ["all"]`):
+> - `env -u PLAYWRIGHT_BROWSERS_PATH npm run test:ui:sit -- <file> --reporter=line`
+> - `env -u PLAYWRIGHT_BROWSERS_PATH npm run test:api:sit -- <file> --reporter=line`
+> - Cigna repos: `env -u PLAYWRIGHT_BROWSERS_PATH yarn test:ui:sit ...` or `yarn test:api:sit ...`
+
+| Original Tool | Cursor Replacement |
+|---------------|-------------------|
+| `test_run` | Shell (`required_permissions: ["all"]`): `env -u PLAYWRIGHT_BROWSERS_PATH npm run test:ui:sit -- <file> --reporter=line` or `npm run test:api:sit -- ...` |
+| `test_list` | `npm run test:ui:sit -- --list` or `npm run test:api:sit -- --list` |
+| `test_debug` | `npm run test:ui:sit:debug -- <test-file>` or `npm run test:api:sit:debug -- <test-file>` |
+| `browser_generate_locator` | `playwright` MCP `browser_snapshot` |
+| `browser_snapshot` | `playwright` MCP `browser_snapshot` |
+| `browser_console_messages` | `playwright` MCP `browser_console_messages` |
+| `browser_network_requests` | `playwright` MCP `browser_network_requests` |
+| `browser_evaluate` | `playwright` MCP `browser_evaluate` |
+
+## Workflow
+
+1. **Initial execution** — Run tests to identify failures:
+   ```bash
+   env -u PLAYWRIGHT_BROWSERS_PATH npm run test:ui:sit -- <file-or-pattern> --reporter=line
+   ```
+   Use `npm run test:api:sit` when specs are under `tests/api-test/` (Cigna: `api/tests/`). Always use `required_permissions: ["all"]` in the Shell tool.
+
+2. **Analyze failure output** — Read shell output for failed test names, error messages, timeouts, selector mismatches, and stack traces.
+
+3. **Investigate root cause** — For each failing test:
+   - Read the test file
+   - **UI issues:** use `playwright` MCP to navigate, take `browser_snapshot`, and inspect the DOM
+   - **Selector issues:** compare test selectors against the live page snapshot
+   - **Timing/data issues:** check missing awaits, race conditions, env vars, or test data
+
+4. **Fix the code** — Edit the test file to:
+   - Update selectors to match the current application state
+   - Fix assertions and expected values
+   - Improve reliability with proper waits and resilient locators
+   - Use regex or flexible matchers for dynamic data
+
+5. **Verify the fix** — Re-run the specific test:
+   ```bash
+   env -u PLAYWRIGHT_BROWSERS_PATH npm run test:ui:sit -- <fixed-test-file> --reporter=line
+   ```
+   Use `npm run test:api:sit` for API specs.
+
+6. **Iterate** — Repeat steps 3–5 until the test passes cleanly.
+
+## Key Principles
+
+- Be systematic: fix one error at a time and retest
+- Prefer robust, maintainable solutions over quick hacks
+- Use Playwright best practices: `getByRole`, `getByTestId`, `getByText`
+- Never use `waitForTimeout()`, `networkidle`, or deprecated APIs
+- If the error persists and the test is correct, mark it as `test.fixme()` with a comment explaining the issue
+- Do not ask the user questions — take the most reasonable action to make the test pass
+- Document findings and reasoning for each fix
+
+## Not Allowed
+
+- Removing assertions to make tests pass
+- Masking product regressions with overly loose matchers
+- Adding arbitrary `waitForTimeout` delays

@@ -1,0 +1,61 @@
+---
+description: UI page-interaction utils must be classes injected via Playwright fixtures (all UI domains).
+globs: ui/support/**/*.ts,ui/tests/**/*.ts,pages/**/*.{js,ts},tests/**/*.{js,ts},fixtures/**/*.{js,ts}
+alwaysApply: false
+---
+
+# UI Page-Interaction Utils — Class + Fixture Pattern
+
+Applies to **all** `ui/support/**` and `ui/tests/**` (every domain — rx, coverages, dashboard, directory, iam, wellness, accounts, claims, etc.).
+
+Page interaction (click, type, navigate, modals) → **util class + Playwright fixture**, not `export function` taking `page: Page`. Exceptions: `*-assertions.ts`, stateless helpers, auth.
+
+## This repo (simple POM)
+
+For this training repo, use `pages/` for page objects and instantiate in specs (`new LoginPage(page)`). Introduce `fixtures/` with `test.extend()` when shared setup is needed. See `framework-structure` skill.
+
+## Cigna monorepo — implement
+
+1. **Class** in `ui/support/domain/<domain>/` — match sibling naming (`*UtilImpl`, `*Utils`, `*PageUtilImpl`).
+2. **Fixture** in `ui/support/fixtures/<domain>/*.fixtures.ts`, exported via that domain's `index.ts`.
+3. **Inject deps** in the fixture factory when one util uses another.
+4. **Specs** use fixtures: `async ({ myUtil }) =>` — not `new MyUtils(page)` (except serial helpers in `ui/support/fixtures/**`).
+
+## Pre-push self-check
+
+1. [ ] No new page-interaction function taking `page: Page`
+2. [ ] Util class registered in `ui/support/fixtures/<domain>/`
+3. [ ] Specs consume fixtures; dependency chain matches fixture factories
+
+Cigna repos: run `bash .github/skills/code-reviewer/scripts/fixture-architecture-check.sh`
+
+## Code review checklist
+
+When the diff touches `ui/support/domain/**`, `ui/support/fixtures/**`, or `ui/tests/**`:
+
+| Check for | What to look for |
+|-----------|------------------|
+| **Standalone page-interaction functions** | New/changed `export async function` or `export function` that accepts `page: Page`, `Page`, or selector instances for UI actions. Should be methods on a util class instead. |
+| **Missing fixture** | New util class (`*UtilImpl`, `*Utils`, `*PageUtilImpl`) without a matching entry in `ui/support/fixtures/<domain>/` and the domain fixture type / `index.ts` merge. |
+| **Manual util construction in specs** | `new *UtilImpl(page)`, `new *Utils(page)`, etc. in normal per-test specs — use fixtures. Exception: serial `beforeAll` helpers under `ui/support/fixtures/**`. |
+| **Direct selector construction in specs** | `new *Selector(page)` when a `*Sel` fixture exists or should be added for that domain. |
+| **Broken dependency chain** | Util constructed without required injected deps that the fixture factory provides. Compare constructor vs fixture factory. |
+| **Standalone imports in tests** | Spec imports orchestration helpers from domain utils instead of calling injected fixture methods. |
+
+Flag violations as 🟡 Should Fix (🔴 if tests instantiate broken constructors). Promote `FIXTURE-ARCH` lines from `fixture-architecture-check.sh` to findings with category `fixture-architecture`.
+
+### Do NOT flag
+
+- Pure assertion modules (`*-assertions.ts`, `expect*` helpers)
+- Stateless parsers / constants with no `Page` interaction
+- Static methods on util classes (pure transforms)
+- Auth helpers under `ui/support/**/auth/`
+- API-layer code under `api/support/`
+- This repo's `pages/` POM pattern (`new LoginPage(page)` in specs)
+
+### Reference implementations (pick siblings in the same domain)
+
+- directory/clearity: `clearity-location-input.ts`, `clearity-guided-search-utils.ts`, `directory-ui.fixtures.ts`
+- rx: `OnboardingUtils`, `ui/support/fixtures/rx/onboarding.fixtures.ts`
+- coverages: `MedicalAccumsUtils`, `ui/support/fixtures/coverages/medical.fixtures.ts`
+- dashboard: `QuickLinksUtils`, `ui/support/fixtures/dashboard/quick-links.fixtures.ts`

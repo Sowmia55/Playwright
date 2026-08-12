@@ -45,3 +45,7 @@ Step 9 - In test file, import the page class, create instance of it, & use metho
 Step 10 - Run the test npx playwright test and check results
 
 https://github.com/Raghav-Pal/Playwright_PageObjectModel/blob/master/README.md
+
+npm run test:ui:sit -- tests/demo/login.spec.js --project=chromium --reporter=line
+npm run test:api:sit -- tests/api-test/get_api.spec.js --reporter=line
+npm run install:browsers

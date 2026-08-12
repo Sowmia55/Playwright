@@ -1,0 +1,99 @@
+---
+description: Convert uploaded files (PDFs, docs, images, specs) to markdown using markitdown for token-efficient analysis. Extract requirements, specifications, and design details from attachments.
+alwaysApply: false
+---
+
+# Markitdown: Automatic Document to Markdown Conversion
+
+When a user uploads any file attachment (PDF, Word document, image, design spec, requirements doc, etc.):
+
+1. **Convert to markdown** using markitdown before analyzing or answering questions
+2. **Reference the converted markdown** in your response to the user
+3. **Extract structured data** (tables, lists, requirements, specifications) from the markdown output
+4. **Use the markdown for token efficiency** — converted markdown is more concise than parsing raw files
+
+## Supported File Types
+
+- PDFs (documents, specifications, design files)
+- Word documents (`.docx`, `.doc`)
+- Images (`.png`, `.jpg`, `.jpeg`, `.gif`)
+- Markdown, HTML, XML
+- Spreadsheets (partial support)
+
+## Setup
+
+The team uses markitdown as a Python tool. First-time install:
+
+```bash
+# Unix / macOS
+python -m venv .venv
+source .venv/bin/activate
+pip install markitdown
+
+# Windows (PowerShell)
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install markitdown
+```
+
+## Workflow Example
+
+**User uploads a requirements PDF:**
+
+1. Use `markitdown <path_to_uploaded_file>` to convert it to markdown
+2. Parse the markdown output for requirements, acceptance criteria, endpoints, specifications, etc.
+3. Respond with:
+   - Summary of what the document describes
+   - Extracted requirements or specifications in structured format
+   - Suggested next steps (e.g., generate tests from requirements, create fixtures, run coverage analysis)
+
+## Benefits
+
+- **Token efficiency**: Markdown is more concise than parsing raw files
+- **Consistency**: All attachments processed the same way
+- **Speed**: Faster for design/troubleshooting conversations
+- **Integration**: Works seamlessly with Playwright test generation and coverage analysis
+
+## Playwright Spec Normalization
+
+After conversion, normalize content into Planner-ready Markdown under `specs/`:
+
+1. Preserve traceability: link each scenario to its source requirement ID
+2. Flag ambiguous steps instead of inventing UI details
+3. Reference the seed test path in every scenario group
+
+### Spec Template
+
+```markdown
+# [Feature] — Test Plan
+
+## Application Overview
+[Brief context from PRD]
+
+## Test Scenarios
+
+### 1. [Scenario Group]
+**Seed:** `tests/seed.spec.ts`
+
+#### 1.1 [Scenario Name]
+**Steps:**
+1. [Action]
+2. [Action]
+
+**Expected Results:**
+- [Outcome]
+
+**Source:** [REQ-ID or doc section]
+```
+
+### Quality Rules
+
+- One scenario = one testable user flow; split "and" chains into separate scenarios
+- Steps must be actionable (click, type, navigate) — not vague ("verify works")
+- Include negative and boundary cases when the source doc mentions them
+- Never embed credentials, PHI, or production URLs in specs — reference env vars or fixtures
+- Assumptions: always start from a fresh/blank state unless the seed test defines otherwise
+
+## Handoff to Planner
+
+After conversion, save the Markdown file in `specs/`. It is input for the Playwright Planner and Generator agents.

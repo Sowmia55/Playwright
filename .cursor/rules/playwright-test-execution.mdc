@@ -1,0 +1,54 @@
+---
+description: How to run Playwright tests in this repo — always use the real terminal, never the sandbox.
+alwaysApply: true
+---
+
+# Playwright Test Execution
+
+When running, debugging, or verifying Playwright tests in this repo, **always use the Shell tool against the user's real terminal environment**.
+
+## Required shell settings
+
+- Pass `required_permissions: ["all"]` on every Playwright-related command so the agent does not run inside the Cursor sandbox.
+- **Unset `PLAYWRIGHT_BROWSERS_PATH`** before every run. Cursor injects a sandbox cache path that lacks installed browsers and causes `Executable doesn't exist at .../chrome-headless-shell` — often on the **first** test in a file while later runs appear fine if the env differs.
+
+Prefix every Playwright command with `env -u PLAYWRIGHT_BROWSERS_PATH` (Unix/macOS) or clear the variable in PowerShell before running.
+
+The sandbox uses an isolated Playwright browser cache even with `required_permissions: ["all"]` unless this variable is cleared.
+
+## Commands
+
+Use the repo scripts (they set `TEST_ENV`, `TEST_SUITE`, config, and trace options). This repo uses **npm**; Cigna repos may use **yarn** — both invoke the same script names.
+
+| Location | npm | yarn |
+|----------|-----|------|
+| `tests/**` (UI, excludes `api-test`) | `npm run test:ui:sit -- <path> [args]` | `yarn test:ui:sit <path> [args]` |
+| `tests/api-test/**` | `npm run test:api:sit -- <path> [args]` | `yarn test:api:sit <path> [args]` |
+
+Examples (this repo):
+
+```bash
+# Unix / macOS
+env -u PLAYWRIGHT_BROWSERS_PATH npm run test:ui:sit -- tests/demo/login.spec.js --reporter=line
+env -u PLAYWRIGHT_BROWSERS_PATH npm run test:api:sit -- tests/api-test/get_api.spec.js --reporter=line
+
+# Windows PowerShell
+$env:PLAYWRIGHT_BROWSERS_PATH = $null; npm run test:ui:sit -- tests/demo/login.spec.js --reporter=line
+```
+
+Cigna monorepo examples:
+
+```bash
+env -u PLAYWRIGHT_BROWSERS_PATH yarn test:api:sit api/tests/directory/clearity/bff/behavioral-assessment-flow.spec.ts --grep "pattern" --reporter=line
+env -u PLAYWRIGHT_BROWSERS_PATH yarn test:ui:sit ui/tests/example.spec.ts --reporter=line
+```
+
+Do **not** use `npx playwright test` directly — it skips `TEST_ENV`, `TEST_SUITE`, and this repo's config.
+
+## Browser install
+
+Do **not** run `playwright install` from the sandbox. If browsers are missing, run `npm run install:browsers` or `yarn install:browsers` (with `required_permissions: ["all"]`) or ask the user to install locally.
+
+## Do not use browser MCP as a test runner
+
+Use browser MCP tools only when explicitly debugging UI/locators. For pass/fail verification, always run the spec via `npm run` / `yarn` in the terminal as above.
