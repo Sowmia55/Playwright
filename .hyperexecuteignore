@@ -1,0 +1,29 @@
+# HyperExecute payload exclusions
+# node_modules excluded - yarn installs on each node via LT tunnel proxy
+# yarn.lock excluded - regenerated fresh on Linux to avoid OS-specific lock file issues
+
+.git
+.gitignore
+.dockerignore
+*.md
+test-results
+playwright-report
+.DS_Store
+Dockerfile
+Dockerfile.base
+.gitlab-ci.yml
+.playwright-cli
+.github
+hyperexecute
+hyperexecute.yaml
+hyperexecute.exe
+hyperexecute-cli.log
+updatedhyperexecute.yaml
+hyperexecute-code-*.zip
+.playwright-mcp
+.env.local
+.env.*.local
+*.log
+dist
+build
+coverage

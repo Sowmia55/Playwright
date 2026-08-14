@@ -2,11 +2,12 @@
 name: coverage-gap-analyzer
 description: >
   Use this skill to analyze test coverage gaps against pasted requirements from Jira or
-  Confluence. Extracts expected behaviors from AC/user stories/endpoint lists, scans
-  api/tests/, ui/tests/, business-components/, and fixtures/ to classify each requirement
-  as Covered, Partially Covered, or Not Covered. Produces a per-requirement table, gap
-  summary, and prioritized backlog. Invoke with phrases like "analyze coverage for this
-  story", "check if these endpoints are covered", "coverage gap report for <domain>".
+  Confluence. Follows a 7-step workflow with five-check classification (spec test, support
+  method, assertion quality, smoke tag, fixture data) per requirement. Scans api/tests/,
+  ui/tests/, api/support/domain/, fixtures/, and shared/. Produces a per-requirement table,
+  aggregate summary, structured gap detail blocks, and prioritized backlog. Invoke with
+  phrases like "analyze coverage for this story", "check if these endpoints are covered",
+  "coverage gap report for <domain>".
 ---
 
 Read the full skill instructions from `.github/skills/coverage-gap-analyzer/SKILL.md` and follow them exactly.

@@ -1,72 +1,11 @@
 ---
 name: project-setup
-description: Initialize and configure this Playwright project — dependencies, browsers, config, CI, and MCP. Use when setting up a new machine, onboarding, or bootstrapping the test framework.
+description: >
+  Initialize and configure this Playwright project — dependencies, browsers, config, and
+  verification. Use when setting up a new machine, onboarding, or troubleshooting a broken setup.
+  Invoke with "set up this repository" or "npm install is failing".
 ---
 
-# Project Setup
+Read the full skill instructions from `.github/skills/project-setup/SKILL.md` and follow them exactly.
 
-## Prerequisites
-
-- Node.js (https://nodejs.org)
-- VS Code or Cursor IDE
-
-## Initial Setup
-
-```bash
-git clone <repo-url>
-cd Playwright
-npm install
-npx playwright install
-```
-
-## Verify Installation
-
-```bash
-node -v
-npm -v
-npx playwright --version
-npx playwright test --list
-npx playwright test tests/demo/login.spec.js
-```
-
-## Configuration Files
-
-| File | Purpose |
-|------|---------|
-| `playwright.config.js` | Test runner config |
-| `package.json` | Dependencies (`@playwright/test`) |
-| `.cursor/mcp.json` | Playwright MCP for agent browser tools |
-| `.github/workflows/playwright.yml` | CI pipeline |
-
-## Agent Setup
-
-```bash
-npx playwright init-agents --loop=vscode
-```
-
-Creates:
-- `.github/agents/` — Planner, Generator, Healer definitions
-- `tests/seed.spec.ts` — Seed test
-- `specs/` — Test plans directory
-
-## Environment
-
-Create `.env` (gitignored) for secrets:
-
-```bash
-BASE_URL=https://your-test-env.example.com
-```
-
-## Cursor Rules & Skills
-
-- Rules: `.cursor/rules/*.mdc`
-- Skills: `.cursor/skills/*/SKILL.md`
-
-Reload Cursor after adding rules/skills.
-
-## First Test Run
-
-```bash
-npx playwright test
-npx playwright show-report
-```
+When the user types `/project-setup help`, read the **Help** section from that file and respond with exactly that content (intro + bullets only). Do not run the full skill workflow.

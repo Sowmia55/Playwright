@@ -1,12 +1,9 @@
 ---
 name: fix-review-comments
 description: >
-  Use this skill to fix issues flagged by a code review. Accepts review comments
-  from a PR, a paste of review output, or the summary produced by the code-reviewer
-  skill. Parses each finding, applies the correct fix to the relevant file, then
-  verifies the fixes with lint and type checks before producing a resolution summary.
-  Invoke with phrases like "fix the review comments", "fix only the red findings",
-  "fix these review comments: <paste>".
+  Fix issues flagged by a code review: parse PR comments or code-reviewer output, apply targeted
+  fixes per finding type, verify with typecheck/lint/Playwright dry-run, and produce a resolution
+  summary. Invoke with "fix the review comments", "fix only the red findings", or paste review output.
 ---
 
 Read the full skill instructions from `.github/skills/fix-review-comments/SKILL.md` and follow them exactly.

@@ -1,0 +1,28 @@
+{
+  "switchOn": true,
+  "scan": {
+    "iframes": true,
+    "screenshots": {
+      "enabled": false
+    }
+  },
+  "analysis": {
+    "TOGGLES": {
+      "USE_AXE_NEEDS_REVIEW": false,
+      "USE_AXE_BEST_PRACTICES": false
+    }
+  },
+  "report": {
+    "format": ["html", "json"],
+    "fileName": ["aggregatedReport.html", "aggregatedReport.json"],
+    "outputDir": "./playwright-report",
+    "tmpDir": "./playwright-report/evinced-tmp",
+    "aggregate": true
+  },
+  "platform": {
+    "upload": {
+      "enabled": true,
+      "autoUpload": true
+    }
+  }
+}

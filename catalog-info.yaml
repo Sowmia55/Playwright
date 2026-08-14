@@ -1,0 +1,13 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: my-cigna-automation
+  description: Description of my-cigna-automation.
+  annotations:
+    github.com/project-slug: cigna-group-digital/my-cigna-automation
+    alchemy.cigna.com/entity-id: 3d014a18-d304-496e-8638-ab5911dd1e29
+spec:
+  type: service
+  system: system:default/ba09977
+  lifecycle: implementing
+  owner: group:default/O_ORG_DIGITAL_QE_DEVELOPERS

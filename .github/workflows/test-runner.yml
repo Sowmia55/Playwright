@@ -1,0 +1,361 @@
+# -------------------------------------------------------------------------------------------------
+# Reusable Test Runner Workflow
+#
+# Called by module schedule workflows (e.g. schedule-rx.yml).
+# Accepts all common inputs + module-specific Teams channel + bot app secrets.
+# The Teams reporter (shared/reporters/teams-reporter.ts) is invoked
+# automatically by Playwright at the end of the run via env vars.
+# -------------------------------------------------------------------------------------------------
+
+name: Test Runner (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      test-type:
+        description: "Test type: api or ui"
+        required: true
+        type: string
+
+      test-env:
+        description: "Target environment: sit | dev | reg"
+        required: false
+        type: string
+        default: "sit"
+
+      test-path:
+        description: "Specific test folder/file path to run (optional)"
+        required: false
+        type: string
+        default: ""
+
+      workers:
+        description: "Number of parallel Playwright workers (optional)"
+        required: false
+        type: string
+        default: ""
+
+      browser:
+        description: "Browser project for UI tests: chromium | firefox | webkit"
+        required: false
+        type: string
+        default: "chromium"
+
+      grep-tag:
+        description: "Filter tests by tag, e.g. @smoke (optional)"
+        required: false
+        type: string
+        default: ""
+
+      playwright-retries:
+        description: "Number of Playwright retries on failure"
+        required: false
+        type: string
+        default: "0"
+
+      enable-ai-analysis:
+        description: "Enable AI analysis of results in Teams card"
+        required: false
+        type: boolean
+        default: false
+
+      send-teams-notification:
+        description: "Send Teams notification after the run"
+        required: false
+        type: boolean
+        default: false
+
+      teams-message-title:
+        description: "Title shown in the Teams notification card"
+        required: false
+        type: string
+        default: "Test Results"
+
+      is-browserstack:
+        description: "Run UI tests on BrowserStack (ignored for API runs)"
+        required: false
+        type: boolean
+        default: false
+
+      browserstack-module:
+        description: "Module name used as BrowserStack build prefix and tag (e.g. accounts, rx)"
+        required: false
+        type: string
+        default: "ui"
+
+      suite-label:
+        description: "Human-readable suite name for logs / tooling (e.g. matrix.label from schedule workflows)"
+        required: false
+        type: string
+        default: ""
+
+      allow-insecure-tls:
+        description: "Debug only: disable TLS certificate verification"
+        required: false
+        type: boolean
+        default: false
+
+      iam_registration_util_csv:
+        description: "Optional IAM registration util CSV override (supports escaped \\n/\\t)"
+        required: false
+        type: string
+        default: ""
+
+      ev-switch-on:
+        description: "Enable Evinced accessibility reporter (sets EV_SWITCH_ON=true)"
+        required: false
+        type: boolean
+        default: false
+
+      s3-bucket:
+        description: "S3 bucket for test report uploads"
+        required: false
+        type: string
+        default: ""
+
+      aws-region:
+        description: "AWS region for the S3 upload"
+        required: false
+        type: string
+        default: ""
+
+      aws-assume-role-arn:
+        description: "AWS OIDC role ARN to assume for S3 upload"
+        required: false
+        type: string
+        default: ""
+
+      s3-environment:
+        description: "GitHub deployment environment used for the S3 upload OIDC token"
+        required: false
+        type: string
+        default: ""
+
+      enable-s3-upload:
+        description: "Upload test reports to S3 after the run"
+        required: false
+        type: boolean
+        default: true
+
+    secrets:
+      TEAMS_CHANNEL_ID:
+        description: "Teams channel conversation ID for this module"
+        required: false
+      TEAMS_CLIENT_ID:
+        description: "Microsoft Teams bot app client ID"
+        required: false
+      TEAMS_CLIENT_SECRET:
+        description: "Microsoft Teams bot app client secret"
+        required: false
+      BROWSERSTACK_USERNAME:
+        required: false
+      BROWSERSTACK_ACCESS_KEY:
+        required: false
+      QE_AI_BASE_KEY:
+        description: "Auth key for QE AI test-result-analyzer API (sent as auth-key header)"
+        required: false
+      EVINCED_SERVICE_ID:
+        description: "Evinced platform service ID for accessibility testing"
+        required: false
+      EVINCED_API_KEY:
+        description: "Evinced platform API key for accessibility testing"
+        required: false
+
+permissions:
+  id-token: write
+  contents: read
+  actions: read
+
+jobs:
+  run-tests:
+    name: "${{ inputs.test-type }} | ${{ inputs.test-env }} | ${{ inputs.test-path != '' && inputs.test-path || 'all tests' }}"
+    runs-on:
+      group: GitHub-Hosted-Linux-x64-latest-8-core-32gb-ram
+    environment: ${{ inputs.enable-s3-upload && (inputs.s3-environment || vars.ENVIRONMENT || 'test') || '' }}
+    timeout-minutes: 60
+    env:
+      NODE_ENV: ${{ inputs.test-env }}
+      TEST_ENV: ${{ inputs.test-env }}
+      PLAYWRIGHT_RETRIES: ${{ inputs.playwright-retries }}
+      AUTO_OPEN_REPORT: "false"
+      NEED_ALLURE_REPORT: "false"
+      ENABLE_AI_ANALYSIS: ${{ inputs.enable-ai-analysis }}
+      QE_AI_BASE_KEY: ${{ secrets.QE_AI_BASE_KEY }}
+      SEND_TEAMS_NOTIFICATION: ${{ inputs.send-teams-notification }}
+      TEAMS_MESSAGE_TITLE: ${{ inputs.teams-message-title }}
+      SUITE_LABEL: ${{ inputs.suite-label }}
+      TEAMS_CHANNEL_ID: ${{ secrets.TEAMS_CHANNEL_ID }}
+      TEAMS_CLIENT_ID: ${{ secrets.TEAMS_CLIENT_ID }}
+      TEAMS_CLIENT_SECRET: ${{ secrets.TEAMS_CLIENT_SECRET }}
+      YARN_ENABLE_STRICT_SSL: "false"
+      NODE_TLS_REJECT_UNAUTHORIZED: ${{ inputs.allow-insecure-tls && '0' || '1' }}
+      IS_BROWSERSTACK: ${{ inputs.is-browserstack && inputs.test-type == 'ui' && 'true' || 'false' }}
+      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+      BROWSERSTACK_PROJECT: "My Cigna Automation"
+      BROWSERSTACK_BUILD: "${{ inputs.browserstack-module }}-ui-regression-${{ github.run_id }}-${{ github.run_attempt }}"
+      BROWSERSTACK_BUILD_TAG: ${{ inputs.browserstack-module }}
+      EVINCED_SERVICE_ID: ${{ secrets.EVINCED_SERVICE_ID }}
+      EVINCED_API_KEY: ${{ secrets.EVINCED_API_KEY }}
+      EV_SWITCH_ON: ${{ inputs.ev-switch-on && 'true' || '' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "yarn"
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Install Playwright browsers
+        if: ${{ !(inputs.is-browserstack && inputs.test-type == 'ui') }}
+        run: NODE_TLS_REJECT_UNAUTHORIZED=0 npx playwright install --with-deps ${{ inputs.test-type == 'ui' && inputs.browser || '' }}
+
+      - name: Set S3 report URL env
+        if: inputs.enable-s3-upload
+        run: |
+          S3_BUCKET="${{ inputs.s3-bucket || vars.S3_BUCKET || 'digexp-use-automation-test' }}"
+          PREFIX=$(npx ts-node shared/scripts/publish-s3.ts \
+            --bucket "$S3_BUCKET" \
+            --test-path "${{ inputs.test-path }}" \
+            --type "${{ inputs.test-type }}" \
+            --run-id "${{ github.run_id }}" \
+            --run-attempt "${{ github.run_attempt }}" \
+            --label "${{ inputs.suite-label }}" \
+            --print-prefix | tr -d '\n')
+          PREFIX="${PREFIX%/}"
+          BASE_URL="${{ vars.S3_REPORT_BASE_URL || 'https://a-hp-platform-apis-pw-report-api.router.digital-eks.digexp-test.aws.cigna.com' }}"
+          echo "S3_REPORT_PREFIX=${PREFIX}" >> "$GITHUB_ENV"
+          echo "S3_REPORT_BASE_URL=${BASE_URL}" >> "$GITHUB_ENV"
+
+      - name: Build test command and run
+        id: run-tests
+        # Continue so artifacts can be uploaded even if tests fail.
+        continue-on-error: true
+        run: |
+          TYPE="${{ inputs.test-type }}"
+          ENV="${{ inputs.test-env }}"
+
+          case "$TYPE" in
+            api)
+              CONFIG="api/configs/playwright.api.config.ts"
+              ;;
+            ui)
+              CONFIG="ui/configs/playwright.ui.config.ts"
+              ;;
+            *)
+              echo "ERROR: Unknown test-type '${TYPE}'. Must be 'api' or 'ui'." >&2
+              exit 1
+              ;;
+          esac
+
+          if [ -n "${{ inputs.iam_registration_util_csv }}" ]; then
+            export IAM_REGISTRATION_UTIL_CSV="${{ inputs.iam_registration_util_csv }}"
+            echo "Using IAM_REGISTRATION_UTIL_CSV from workflow input override."
+            IAM_CSV_NORMALIZED_LINE_COUNT=$(node -e 'const value = process.env.IAM_REGISTRATION_UTIL_CSV || ""; const count = value.split("\n").filter(l => l.trim().length > 0).length; console.log(count);')
+            echo "IAM_REGISTRATION_UTIL_CSV normalized non-empty line count: ${IAM_CSV_NORMALIZED_LINE_COUNT}"
+            if [ "${IAM_CSV_NORMALIZED_LINE_COUNT}" -lt 2 ]; then
+              echo "WARNING: IAM_REGISTRATION_UTIL_CSV appears to contain fewer than 2 lines after normalization (header + at least one data row)."
+            fi
+          fi
+
+          # BrowserStack: UI only - API tests always use plain Playwright
+          TRACE_FLAG="${{ inputs.ev-switch-on == true && 'off' || 'on' }}"
+          EV_PREFIX="${{ inputs.ev-switch-on == true && 'EV_SWITCH_ON=true ' || '' }}"
+          if [ "${{ inputs.is-browserstack }}" = "true" ] && [ "$TYPE" = "ui" ]; then
+            CMD="${EV_PREFIX}TEST_ENV=${ENV} IS_BROWSERSTACK=true npx browserstack-node-sdk playwright test --config=${CONFIG} --trace ${TRACE_FLAG}"
+          else
+            CMD="${EV_PREFIX}TEST_ENV=${ENV} npx playwright test --config=${CONFIG} --trace ${TRACE_FLAG}"
+            # --project flag only for local (non-BrowserStack) UI runs
+            [ "$TYPE" = "ui" ] && CMD="$CMD --project=${{ inputs.browser }}"
+          fi
+
+          [ -n "${{ inputs.test-path }}" ] && CMD="$CMD ${{ inputs.test-path }}"
+          [ -n "${{ inputs.grep-tag }}" ] && CMD="$CMD --grep \"${{ inputs.grep-tag }}\""
+          [ -n "${{ inputs.workers }}" ] && CMD="$CMD --workers ${{ inputs.workers }}"
+
+          echo "=========================================="
+          echo " Test Type    : $TYPE"
+          echo " Environment  : $ENV"
+          echo " Config       : $CONFIG"
+          [ -n "${SUITE_LABEL:-}" ] && echo " Suite label  : ${SUITE_LABEL}"
+          [ "$TYPE" = "ui" ] && echo " Browser      : ${{ inputs.browser }}"
+          [ "$TYPE" = "ui" ] && echo " BrowserStack : ${{ inputs.is-browserstack }}"
+          [ -n "${{ inputs.test-path }}" ] && echo " Test Path    : ${{ inputs.test-path }}"
+          [ -n "${{ inputs.grep-tag }}" ] && echo " Grep tag     : ${{ inputs.grep-tag }}"
+          [ -n "${{ inputs.workers }}" ] && echo " Workers      : ${{ inputs.workers }}"
+          echo " Retries      : ${{ inputs.playwright-retries }}"
+          echo "=========================================="
+          echo " Command      : $CMD"
+          echo "=========================================="
+
+          eval $CMD
+
+      - name: Upload test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          # Keep per-run artifact names unique across matrix jobs.
+          name: test-results-${{ inputs.suite-label != '' && inputs.suite-label || inputs.test-type }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Set S3 prefix
+        if: always() && inputs.enable-s3-upload
+        id: s3-prefix
+        run: |
+          S3_BUCKET="${{ inputs.s3-bucket || vars.S3_BUCKET || 'digexp-use-automation-test' }}"
+          PREFIX=$(npx ts-node shared/scripts/publish-s3.ts \
+            --bucket "$S3_BUCKET" \
+            --test-path "${{ inputs.test-path }}" \
+            --type "${{ inputs.test-type }}" \
+            --run-id "${{ github.run_id }}" \
+            --run-attempt "${{ github.run_attempt }}" \
+            --label "${{ inputs.suite-label }}" \
+            --print-prefix | tr -d '\n')
+          echo "prefix=$PREFIX"
+          echo "prefix=$PREFIX" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS Credentials
+        if: always() && inputs.enable-s3-upload && steps.s3-prefix.outputs.prefix != ''
+        id: aws
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ inputs.aws-region || vars.AWS_REGION || 'us-east-1' }}
+          role-to-assume: ${{ inputs.aws-assume-role-arn || vars.MY_CIGNA_REPORTS_ROLE_ARN || 'arn:aws:iam::215358402549:role/Ents-DigitalExperiences-MyCigna-PlaywrightReports' }}
+          role-duration-seconds: 3600
+          role-session-name: github-actions-s3-upload
+          retry-max-attempts: 2
+
+      - name: Upload test reports to S3
+        if: always() && inputs.enable-s3-upload && steps.s3-prefix.outputs.prefix != '' && steps.aws.outcome == 'success'
+        env:
+          S3_BUCKET: ${{ inputs.s3-bucket || vars.S3_BUCKET || 'digexp-use-automation-test' }}
+          S3_PREFIX: ${{ steps.s3-prefix.outputs.prefix }}
+        run: |
+          set -e
+          prefix="${S3_PREFIX%/}/"
+          for src in playwright-report test-results; do
+            if [ ! -d "$src" ]; then
+              echo "Warning: source path not found, skipping: $src" >&2
+              continue
+            fi
+            dest="s3://${S3_BUCKET}/${prefix}$(basename "$src")/"
+            echo "Uploading $src -> $dest"
+            aws s3 sync "$src" "$dest" --no-progress
+          done
+
+      - name: Propagate test failure
+        if: always() && steps.run-tests.outcome == 'failure'
+        run: exit 1

@@ -22,6 +22,7 @@ How to use skills in this repo — just tell me in plain English, for example:
 - "take a screenshot of the mobile app"
 - "add tests for the new claims feature"
 - "build a permission matrix for the claims module"
+- "copy contents from these screenshots into the repo"
 
 ## Skills
 
@@ -34,6 +35,7 @@ How to use skills in this repo — just tell me in plain English, for example:
 | cypress-to-playwright-migration | `.cursor/skills/cypress-to-playwright-migration/SKILL.md` | `.github/skills/cypress-to-playwright-migration/SKILL.md` |
 | fix-review-comments | `.cursor/skills/fix-review-comments/SKILL.md` | `.github/skills/fix-review-comments/SKILL.md` |
 | framework-structure | `.cursor/skills/framework-structure/SKILL.md` | `.github/skills/framework-structure/SKILL.md` |
+| image-text-extract | `.cursor/skills/image-text-extract/SKILL.md` | `.github/skills/image-text-extract/SKILL.md` |
 | manual-test-creator | `.cursor/skills/manual-test-creator/SKILL.md` | `.github/skills/manual-test-creator/SKILL.md` |
 | module-permission-coverage-matrix | `.cursor/skills/module-permission-coverage-matrix/SKILL.md` | `.github/skills/module-permission-coverage-matrix/SKILL.md` |
 | my-cigna-data | `.cursor/skills/my-cigna-data/SKILL.md` | `.github/skills/my-cigna-data/SKILL.md` |

@@ -1,0 +1,360 @@
+# -------------------------------------------------------------------------------------------------
+# Claims Module - Scheduled & On-Demand Test Runner (API + UI + Mobile)
+#
+# Required GitHub Secrets:
+#   CLAIMS_TEAMS_CHANNEL_ID  - Teams channel conversation ID for the Claims channel
+#   TEAMS_CLIENT_ID          - Teams bot app client ID
+#   TEAMS_CLIENT_SECRET      - Teams bot app client secret
+#
+# Schedules (Sun/Tue/Thu unless noted):
+#   Mobile int     - Tue 14:00 UTC   (0 14 * * 2)
+#   API            - 15:00 UTC       (0 15 * * 0,2,4)
+#   UI batch 1     - 16:00 UTC       (0 16 * * 0,2,4) - Medical-Clearity + Forms-Center
+#   UI batch 2     - 17:00 UTC       (0 17 * * 0,2,4) - Dental-Pharmacy + Supplemental-Containmen
+#   UI batch 3     - 18:00 UTC       (0 18 * * 0,2,4) - Others
+#   Mobile reg     - Thu 19:00 UTC   (0 19 * * 4) - 1 hr after last UI batch
+# -------------------------------------------------------------------------------------------------
+
+name: Claims Regression Schedule
+
+on:
+  schedule:
+    - cron: "0 14 * * 2" # Mobile int - Tue 14:00 UTC
+    - cron: "0 15 * * 0,2,4" # API - Sun/Tue/Thu 15:00 UTC
+    - cron: "0 16 * * 0,2,4" # UI batch 1 - Medical-Clearity + Forms-Center
+    - cron: "0 17 * * 0,2,4" # UI batch 2 - Dental-Pharmacy + Supplemental-Containmen
+    - cron: "0 18 * * 0,2,4" # UI batch 3 - Others
+    - cron: "0 19 * * 4" # Mobile reg - Thu 19:00 UTC
+
+  workflow_dispatch:
+    inputs:
+      test-type:
+        description: "Test suite to run"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - api
+          - ui
+          - mobile
+
+      test-env:
+        description: "Target environment"
+        required: false
+        default: "sit"
+        type: choice
+        options:
+          - sit
+          - dev
+          - reg
+
+      test-path:
+        description: "Override test path (leave blank for default)"
+        required: false
+        default: ""
+        type: string
+
+      workers:
+        description: "Override number of parallel workers"
+        required: false
+        default: ""
+        type: string
+
+      grep-tag:
+        description: "Filter tests by tag, e.g. @smoke"
+        required: false
+        default: ""
+        type: string
+
+      browser:
+        description: "Browser for UI tests"
+        required: false
+        default: "chromium"
+        type: choice
+        options:
+          - chromium
+          - firefox
+          - webkit
+
+      appium-app:
+        description: "Pin a specific mobile app build - leave blank to auto-resolve (ignored when test-type is api or ui)"
+        required: false
+        default: ""
+        type: string
+
+      mobile-platform:
+        description: "Mobile platform to run (ignored when test-type is api or ui)"
+        required: false
+        default: "both"
+        type: choice
+        options:
+          - both
+          - ios
+          - android
+
+      send-teams-notification:
+        description: "Send Teams notification on completion"
+        required: false
+        default: true
+        type: boolean
+
+      enable-ai-analysis:
+        description: "Enable AI analysis in Teams card"
+        required: false
+        default: true
+        type: boolean
+
+      is-browserstack:
+        description: "Run UI tests on BrowserStack"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  id-token: write
+  contents: read
+  actions: read
+
+jobs:
+  # -------------------------------------------------------------------------------------------------
+  # Determine which test types to run.
+  # On schedule: cron expression selects API or UI.
+  # On dispatch: respects the test-type input.
+  # -------------------------------------------------------------------------------------------------
+  setup:
+    name: Resolve test matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+      should-run: ${{ steps.set-matrix.outputs.should-run }}
+      mobile-matrix: ${{ steps.set-matrix.outputs.mobile-matrix }}
+      mobile-env: ${{ steps.set-matrix.outputs.mobile-env }}
+    steps:
+      - name: Build matrix
+        id: set-matrix
+        run: |
+          SCHEDULE="${{ github.event.schedule }}"
+          DISPATCH_TYPE="${{ github.event.inputs.test-type || 'all' }}"
+          SHOULD_RUN="true"
+
+          DAY=$(date -u +%w)  # 0=Sun, 2=Tue, 4=Thu
+
+          if [ -n "$SCHEDULE" ] && [ "$DAY" = "2" ]; then
+            ISO_WEEK="$(date -u +%V)"
+            if [ $(( (10#$ISO_WEEK % 2) )) -eq 0 ]; then
+              SHOULD_RUN="false"
+            fi
+          fi
+
+          # UI env: Thu=sit, all other scheduled days=reg
+          if [ "$DAY" = "4" ]; then UI_ENV="sit"; else UI_ENV="reg"; fi
+
+          echo "should-run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
+          if [ "$SHOULD_RUN" != "true" ]; then
+            echo "matrix=[]" >> "$GITHUB_OUTPUT"
+            echo "mobile-matrix=[]" >> "$GITHUB_OUTPUT"
+            echo "mobile-env=n/a" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          API='[{"type":"api","path":"api/tests/claims/","workers":"5","label":"API","retries":"0","env":"sit"}]'
+          UI_BATCH1='[{"type":"ui","path":"ui/tests/claims/medical/ ui/tests/claims/cleartiy-medical/ ui/tests/claims/forms-center/","workers":"5","label":"UI-BATCH1","retries":"0","env":"'"$UI_ENV"'"}]'
+          UI_BATCH2='[{"type":"ui","path":"ui/tests/claims/dental/ ui/tests/claims/pharmacy/ ui/tests/claims/supplemental-containment/","workers":"5","label":"UI-BATCH2","retries":"0","env":"'"$UI_ENV"'"}]'
+          UI_BATCH3='[{"type":"ui","path":"ui/tests/claims/accums/ ui/tests/claims/direct-deposit/ ui/tests/claims/headers/","workers":"5","label":"UI-BATCH3","retries":"0","env":"'"$UI_ENV"'"}]'
+          UI_ALL=$(echo "$UI_BATCH1" | sed 's/]$//'),$(echo "$UI_BATCH2" | sed 's/^\[//;s/]$//'),$(echo "$UI_BATCH3" | sed 's/^\[//')
+          BOTH=$(echo "$API" | sed 's/]$//'),$(echo "$UI_ALL" | sed 's/^\[//')
+          MOBILE_MATRIX='[{"platform":"ios","label":"iOS","script":"test:mobile:int:ios"},{"platform":"android","label":"Android","script":"test:mobile:int:android"}]'
+
+          if [ -n "$SCHEDULE" ]; then
+            case "$SCHEDULE" in
+              "0 14 * * 2")
+                echo "matrix=[]" >> "$GITHUB_OUTPUT"
+                echo "mobile-matrix=$MOBILE_MATRIX" >> "$GITHUB_OUTPUT"
+                echo "mobile-env=int" >> "$GITHUB_OUTPUT" ;;
+              "0 15 * * 0,2,4")
+                echo "matrix=$API" >> "$GITHUB_OUTPUT"
+                echo "mobile-matrix=[]" >> "$GITHUB_OUTPUT"
+                echo "mobile-env=n/a" >> "$GITHUB_OUTPUT" ;;
+              "0 16 * * 0,2,4")
+                echo "matrix=$UI_BATCH1" >> "$GITHUB_OUTPUT"
+                echo "mobile-matrix=[]" >> "$GITHUB_OUTPUT"
+                echo "mobile-env=n/a" >> "$GITHUB_OUTPUT" ;;
+              "0 17 * * 0,2,4")
+                echo "matrix=$UI_BATCH2" >> "$GITHUB_OUTPUT"
+                echo "mobile-matrix=[]" >> "$GITHUB_OUTPUT"
+                echo "mobile-env=n/a" >> "$GITHUB_OUTPUT" ;;
+              "0 18 * * 0,2,4")
+                echo "matrix=$UI_BATCH3" >> "$GITHUB_OUTPUT"
+                echo "mobile-matrix=[]" >> "$GITHUB_OUTPUT"
+                echo "mobile-env=n/a" >> "$GITHUB_OUTPUT" ;;
+              "0 19 * * 4")
+                echo "matrix=[]" >> "$GITHUB_OUTPUT"
+                MOBILE_REG='[{"platform":"ios","label":"iOS","script":"test:mobile:reg:ios"},{"platform":"android","label":"Android","script":"test:mobile:reg:android"}]'
+                echo "mobile-matrix=$MOBILE_REG" >> "$GITHUB_OUTPUT"
+                echo "mobile-env=reg" >> "$GITHUB_OUTPUT" ;;
+              *)
+                echo "matrix=$BOTH" >> "$GITHUB_OUTPUT"
+                echo "mobile-matrix=[]" >> "$GITHUB_OUTPUT"
+                echo "mobile-env=n/a" >> "$GITHUB_OUTPUT" ;;
+            esac
+          elif [ "$DISPATCH_TYPE" = "api" ]; then
+            echo "matrix=$API" >> "$GITHUB_OUTPUT"
+            echo "mobile-matrix=[]" >> "$GITHUB_OUTPUT"
+            echo "mobile-env=n/a" >> "$GITHUB_OUTPUT"
+          elif [ "$DISPATCH_TYPE" = "ui" ]; then
+            if [ -n "${{ github.event.inputs.test-path }}" ]; then
+              echo "matrix=[{\"type\":\"ui\",\"path\":\"${{ github.event.inputs.test-path }}\",\"workers\":\"5\",\"label\":\"UI-Custom\",\"retries\":\"1\"}]" >> "$GITHUB_OUTPUT"
+            else
+              echo "matrix=$UI_ALL" >> "$GITHUB_OUTPUT"
+            fi
+            echo "mobile-matrix=[]" >> "$GITHUB_OUTPUT"
+            echo "mobile-env=n/a" >> "$GITHUB_OUTPUT"
+          elif [ "$DISPATCH_TYPE" = "mobile" ]; then
+            echo "matrix=[]" >> "$GITHUB_OUTPUT"
+            case "${{ github.event.inputs.test-env || 'sit' }}" in
+              reg) ME="reg" ;;
+              dev) ME="review" ;;
+              *)   ME="int" ;;
+            esac
+            PLAT="${{ github.event.inputs.mobile-platform || 'both' }}"
+            if [ "$PLAT" = "ios" ]; then
+              echo "mobile-matrix=[{\"platform\":\"ios\",\"label\":\"iOS\",\"script\":\"test:mobile:${ME}:ios\"}]" >> "$GITHUB_OUTPUT"
+            elif [ "$PLAT" = "android" ]; then
+              echo "mobile-matrix=[{\"platform\":\"android\",\"label\":\"Android\",\"script\":\"test:mobile:${ME}:android\"}]" >> "$GITHUB_OUTPUT"
+            else
+              echo "mobile-matrix=[{\"platform\":\"ios\",\"label\":\"iOS\",\"script\":\"test:mobile:${ME}:ios\"},{\"platform\":\"android\",\"label\":\"Android\",\"script\":\"test:mobile:${ME}:android\"}]" >> "$GITHUB_OUTPUT"
+            fi
+            echo "mobile-env=$ME" >> "$GITHUB_OUTPUT"
+          else
+            if [ -n "${{ github.event.inputs.test-path }}" ]; then
+              ALL_UI="[{\"type\":\"ui\",\"path\":\"${{ github.event.inputs.test-path }}\",\"workers\":\"5\",\"label\":\"UI-Custom\",\"retries\":\"1\"}]"
+              BOTH=$(echo "$API" | sed 's/]$//'),$(echo "$ALL_UI" | sed 's/^\[//')
+            fi
+            echo "matrix=$BOTH" >> "$GITHUB_OUTPUT"
+            case "${{ github.event.inputs.test-env || 'sit' }}" in
+              reg) ME="reg" ;;
+              dev) ME="review" ;;
+              *)   ME="int" ;;
+            esac
+            PLAT="${{ github.event.inputs.mobile-platform || 'both' }}"
+            if [ "$PLAT" = "ios" ]; then
+              echo "mobile-matrix=[{\"platform\":\"ios\",\"label\":\"iOS\",\"script\":\"test:mobile:${ME}:ios\"}]" >> "$GITHUB_OUTPUT"
+            elif [ "$PLAT" = "android" ]; then
+              echo "mobile-matrix=[{\"platform\":\"android\",\"label\":\"Android\",\"script\":\"test:mobile:${ME}:android\"}]" >> "$GITHUB_OUTPUT"
+            else
+              echo "mobile-matrix=[{\"platform\":\"ios\",\"label\":\"iOS\",\"script\":\"test:mobile:${ME}:ios\"},{\"platform\":\"android\",\"label\":\"Android\",\"script\":\"test:mobile:${ME}:android\"}]" >> "$GITHUB_OUTPUT"
+            fi
+            echo "mobile-env=$ME" >> "$GITHUB_OUTPUT"
+          fi
+
+  # -------------------------------------------------------------------------------------------------
+  # Run API and/or UI tests via the reusable test-runner workflow
+  # -------------------------------------------------------------------------------------------------
+  test:
+    name: "Claims API + UI"
+    needs: setup
+    if: ${{ needs.setup.outputs.should-run == 'true' && needs.setup.outputs.matrix != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.setup.outputs.matrix) }}
+
+    uses: ./.github/workflows/test-runner.yml
+
+    with:
+      test-type: ${{ matrix.type }}
+      test-env: ${{ (github.event_name == 'schedule' && matrix.env) || github.event.inputs.test-env || 'sit' }}
+      test-path: ${{ github.event.inputs.test-path != '' && github.event.inputs.test-path || matrix.path }}
+      workers: ${{ github.event.inputs.workers != '' && github.event.inputs.workers || matrix.workers }}
+      browser: ${{ github.event.inputs.browser || 'chromium' }}
+      grep-tag: ${{ github.event.inputs.grep-tag || '' }}
+      playwright-retries: ${{ matrix.retries }}
+      enable-ai-analysis: ${{ github.event.inputs.enable-ai-analysis != 'false' }}
+      send-teams-notification: ${{ github.event.inputs.send-teams-notification != 'false' }}
+      teams-message-title: "${{ matrix.label }} Claims Regression"
+      is-browserstack: ${{ github.event.inputs.is-browserstack == 'true' }}
+      browserstack-module: claims
+      suite-label: ${{ matrix.label }}
+
+    secrets:
+      TEAMS_CHANNEL_ID: ${{ secrets.CLAIMS_TEAMS_CHANNEL_ID }}
+      TEAMS_CLIENT_ID: ${{ secrets.TEAMS_CLIENT_ID }}
+      TEAMS_CLIENT_SECRET: ${{ secrets.TEAMS_CLIENT_SECRET }}
+      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+      QE_AI_BASE_KEY: ${{ secrets.QE_AI_BASE_KEY }}
+
+  # -------------------------------------------------------------------------------------------------
+  # Mobile - iOS + Android in parallel, 5 instances each
+  # -------------------------------------------------------------------------------------------------
+  test-mobile:
+    name: "${{ matrix.label && format('Mobile Claims {0} 📱 {1}', matrix.label, needs.setup.outputs.mobile-env) || 'Mobile Claims' }}"
+    needs: setup
+    if: ${{ needs.setup.outputs.should-run == 'true' && needs.setup.outputs.mobile-matrix != '[]' }}
+    runs-on:
+      group: GitHub-Hosted-Linux-x64-latest-8-core-32gb-ram
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.setup.outputs.mobile-matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "yarn"
+
+      - name: Install dependencies
+        run: yarn install --immutable
+        env:
+          NODE_TLS_REJECT_UNAUTHORIZED: "0"
+
+      - name: Run Claims Mobile ${{ matrix.label }} tests
+        continue-on-error: true
+        id: run-tests
+        run: yarn ${{ matrix.script }} mobile/tests/claims/
+        env:
+          TSX_TSCONFIG_PATH: mobile/tsconfig.json
+          MOBILE_ENV: ${{ needs.setup.outputs.mobile-env }}
+          APPIUM_PLATFORM_NAME: ${{ matrix.platform == 'ios' && 'iOS' || 'Android' }}
+          APPIUM_APP: ${{ github.event.inputs.appium-app || '' }}
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          BROWSERSTACK_BUILD_NAME: "mobile-claims-${{ matrix.platform }}-${{ needs.setup.outputs.mobile-env }}-${{ github.run_number }}"
+          TEAMS_CHANNEL_ID: ${{ secrets.CLAIMS_TEAMS_CHANNEL_ID }}
+          TEAMS_CLIENT_ID: ${{ secrets.TEAMS_CLIENT_ID }}
+          TEAMS_CLIENT_SECRET: ${{ secrets.TEAMS_CLIENT_SECRET }}
+          SEND_TEAMS_NOTIFICATION: ${{ github.event.inputs.send-teams-notification != 'false' }}
+          TEAMS_MESSAGE_TITLE: "Mobile ${{ matrix.label }} Claims (${{ needs.setup.outputs.mobile-env }})"
+          ENABLE_AI_ANALYSIS: ${{ github.event.inputs.enable-ai-analysis != 'false' }}
+          QE_AI_BASE_KEY: ${{ secrets.QE_AI_BASE_KEY }}
+          CI_PIPELINE_SOURCE: ${{ github.event_name }}
+          CI_JOB_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CI_RUN_TYPE: regression
+          SPEC_FILE_RETRY: "1"
+          MAX_INSTANCE: "5"
+
+      - name: Upload test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdio-report-claims-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            wdio-report/
+            evinced-reports/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Propagate test failure
+        if: steps.run-tests.outcome == 'failure'
+        run: exit 1

@@ -1,0 +1,37 @@
+# BrowserStack Playwright SDK configuration
+# Credentials and build metadata are injected via environment variables in CI.
+#
+#   BROWSERSTACK_USERNAME
+#   BROWSERSTACK_ACCESS_KEY
+#   BROWSERSTACK_PROJECT
+#   BROWSERSTACK_BUILD
+#   BROWSERSTACK_BUILD_TAG
+
+userName: ${BROWSERSTACK_USERNAME}
+accessKey: ${BROWSERSTACK_ACCESS_KEY}
+projectName: ${BROWSERSTACK_PROJECT}
+buildName: ${BROWSERSTACK_BUILD}
+
+buildTag: ${BROWSERSTACK_BUILD_TAG}
+
+parallelsPerPlatform: 2
+
+platforms:
+  - os: Windows
+    osVersion: 11
+    browserName: chrome
+    browserVersion: latest
+    browserstack.debug: false
+    browserstack.console: disable
+    browserstack.networkLogs: false
+    playwrightConfigOptions:
+      name: chromium
+
+# Suppress verbose SDK console output - only errors are shown
+env:
+  BROWSERSTACK_LOG_LEVEL: error
+
+# Point to local Playwright binary - SDK wraps it
+testSuite: node_modules/.bin/playwright test
+
+browserstackLocal: false

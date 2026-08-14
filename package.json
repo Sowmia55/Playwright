@@ -8,7 +8,14 @@
     "test:api:sit": "cross-env TEST_ENV=sit TEST_SUITE=api playwright test",
     "test:ui:sit:debug": "cross-env TEST_ENV=sit TEST_SUITE=ui playwright test --debug",
     "test:api:sit:debug": "cross-env TEST_ENV=sit TEST_SUITE=api playwright test --debug",
-    "install:browsers": "playwright install",
+    "test:smoke": "cross-env TEST_ENV=sit TEST_SUITE=ui playwright test tests/seed.spec.ts --reporter=line",
+    "test:dry-run:ui": "cross-env TEST_ENV=sit TEST_SUITE=ui playwright test --list --reporter=line",
+    "test:dry-run:api": "cross-env TEST_ENV=sit TEST_SUITE=api playwright test --list --reporter=line",
+    "lint": "eslint . --ext .ts,.js --fix",
+    "lint:check": "eslint . --ext .ts,.js",
+    "type:check": "tsc --noEmit",
+    "precommit:check": "npm run type:check && npm run lint:check",
+    "install:browsers": "cross-env NODE_TLS_REJECT_UNAUTHORIZED=0 playwright install",
     "show-report": "playwright show-report",
     "prepare": "husky"
   },
@@ -16,18 +23,37 @@
     "type": "git",
     "url": "git+https://github.com/Sowmia55/Playwright.git"
   },
-  "keywords": [],
+  "keywords": [
+    "playwright",
+    "automation",
+    "testing",
+    "typescript",
+    "api",
+    "ui"
+  ],
   "author": "",
   "license": "ISC",
+  "engines": {
+    "node": "^18.18.0 || ^20.5.1 || >=21.1.0"
+  },
   "bugs": {
     "url": "https://github.com/Sowmia55/Playwright/issues"
   },
   "homepage": "https://github.com/Sowmia55/Playwright#readme",
   "devDependencies": {
-    "@playwright/test": "^1.57.0",
-    "@types/node": "^25.0.3",
+    "@playwright/test": "^1.61.1",
+    "@types/node": "^24.9.1",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
     "cross-env": "^7.0.3",
+    "dotenv": "^16.3.1",
+    "eslint": "^8.57.0",
+    "eslint-plugin-playwright": "^2.10.4",
     "husky": "^9.1.7",
-    "lint-staged": "^17.3.0"
+    "lint-staged": "^17.3.0",
+    "typescript": "^5.5.4"
+  },
+  "lint-staged": {
+    "*.{js,ts}": "eslint --fix"
   }
 }
