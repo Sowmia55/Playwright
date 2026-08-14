@@ -7,6 +7,10 @@
     "noEmit": true,
     "allowJs": true,
     "checkJs": false,
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": ["shared/*"]
+    },
     "types": ["node", "@playwright/test"],
     "skipLibCheck": true
   },

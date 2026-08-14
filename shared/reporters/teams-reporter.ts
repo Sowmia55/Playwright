@@ -469,7 +469,7 @@ export async function generateTeamsAdaptiveCard({
   if (process.env.EV_SWITCH_ON === "true" && failedEntries.length > 0) {
     body.push({
       type: "TextBlock",
-      text: ` ⚠️ ${failedEntries.length} test(s) failed due to script/environment issues - accessibility scan may be i
+      text: ` ⚠️ ${failedEntries.length} test(s) failed due to script/environment issues - accessibility scan may be incomplete.`,
       wrap: true,
       color: "warning",
       spacing: "medium",

@@ -31,3 +31,23 @@ export function getQeApiEnvironmentBaseUrl(key: string): string {
   }
   return stripTrailingSlash(url);
 }
+
+/** Default QE OpenShift gateway key when QE_ENV_API_URL is unset. */
+export function getDefaultLegacyQeEnvKey(): QeApiEnvironmentKey {
+  const fromEnv = process.env.QE_ENV_API_KEY?.trim().toUpperCase();
+  if (fromEnv && fromEnv in QE_API_ENVIRONMENT_BASE_URLS) {
+    return fromEnv as QeApiEnvironmentKey;
+  }
+  return "POC";
+}
+
+/** Legacy OpenShift gateway for DB2, LDAP, Mongo (IBOR_URL / QE_ENV_API_URL overrides). */
+export function getLegacyQeDbGatewayBaseUrl(): string {
+  const explicit = [process.env.IBOR_URL, process.env.QE_IBOR_BASE_URL, process.env.QE_ENV_API_URL]
+    .map((s) => s?.trim())
+    .find(Boolean);
+  if (explicit) {
+    return stripTrailingSlash(explicit);
+  }
+  return getQeApiEnvironmentBaseUrl(getDefaultLegacyQeEnvKey());
+}

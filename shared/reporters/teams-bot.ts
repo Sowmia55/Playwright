@@ -16,7 +16,7 @@
  */
 import axios from "axios";
 
-const DEFAULT_TENANT_ID = "791b26cb-3fdf-47c3-b85d-bd9f037e3e7f";
+const DEFAULT_TENANT_ID = process.env.TEAMS_TENANT_ID ?? "36lettersid";
 
 // ---- Internal helpers (originally in teams-reporter.ts) ----
 

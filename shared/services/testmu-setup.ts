@@ -87,7 +87,7 @@ const isLTEnabled = (): boolean => {
     if (!process.env.LT_ACCESS_KEY) missing.push("LT_ACCESS_KEY");
     if (missing.length) {
       throw new Error(
-        `[testmu] LT_ENABLED=true but the following required env vars are not set: ${missing.join(", ")}.\nSet them in `
+        `[testmu] LT_ENABLED=true but the following required env vars are not set: ${missing.join(", ")}.`,
       );
     }
   }
@@ -153,7 +153,10 @@ export const getLTProjects = (browsers?: LTBrowserConfig[]) => {
   }
 
   return configs.map(({ browser, version, platform }) => ({
-    // Project name encodes the target: the fixture reads it back at runtime.
+    name: `${browser}:${version}:${platform}`,
+    use: {},
+  }));
+};
 
 // -------------------------------------------------------------------------------------------------
 // Extended test fixture
