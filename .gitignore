@@ -4,6 +4,11 @@
 # Environment secrets
 .env.local
 api/configs/.env.local
+ui/configs/.env.local
+ui/configs/.env.*.local
+
+# UI auth cache
+ui/.auth/
 
 # Never commit filled-in env files (templates with empty values are ok)
 api/configs/.env

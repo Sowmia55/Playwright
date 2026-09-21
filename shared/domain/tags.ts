@@ -13,4 +13,5 @@ export const Tags = {
   IAM: "@iam",
   RX: "@rx",
   PDL: "@pdl",
+  PHARMACY_CLAIMS: "@pharmacy-claims",
 } as const;

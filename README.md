@@ -46,8 +46,14 @@ Step 10 - Run the test npx playwright test and check results
 
 https://github.com/Raghav-Pal/Playwright_PageObjectModel/blob/master/README.md
 
-npm run test:ui:sit -- tests/demo/login.spec.js --project=chromium --reporter=line
-npm run test:api:sit -- tests/api-test/get_api.spec.js --reporter=line
+npm run test:ui:sit -- ui/tests/demo/login-framework.spec.ts --project=chromium --reporter=line
+npm run test:api:sit -- api/tests/connectivity/legacy-db-api-wiring.spec.ts --reporter=line
 npm run install:browsers
+```
 
+## UI Validation Framework
+
+TypeScript UI layer under `ui/` — config → auth → navigation/interception → domain fixtures → assertions.
+
+See [ui/README.md](ui/README.md) and [docs/UI-VALIDATION-FRAMEWORK.md](docs/UI-VALIDATION-FRAMEWORK.md).
 
